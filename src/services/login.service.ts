@@ -224,6 +224,20 @@ export async function logout() {
   if (typeof document !== "undefined") {
     document.cookie = "user_avatar=; path=/; max-age=0";
     document.cookie = "user_name=; path=/; max-age=0";
+    const hostname = window.location.hostname.toLowerCase();
+    const parts = hostname.split(".").filter(Boolean);
+    const compoundSlds = new Set(["com", "net", "org", "gov", "edu", "ong", "app", "dev", "co", "ac", "mil"]);
+    const isPaas = ["vercel.app", "railway.app", "onrender.com", "netlify.app", "herokuapp.com", "pages.dev", "workers.dev"].some(
+      (s) => hostname === s || hostname.endsWith(`.${s}`),
+    );
+    if (!isPaas && hostname !== "localhost" && !/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) && parts.length >= 2) {
+      const rootDomain =
+        parts[parts.length - 1].length === 2 && compoundSlds.has(parts[parts.length - 2]) && parts.length >= 3
+          ? parts.slice(-3).join(".")
+          : parts.slice(-2).join(".");
+      document.cookie = `user_avatar=; path=/; domain=.${rootDomain}; max-age=0`;
+      document.cookie = `user_name=; path=/; domain=.${rootDomain}; max-age=0`;
+    }
   }
   return await api("/auth/logout", {
     method: "POST",
@@ -242,6 +256,7 @@ export async function getMe() {
   try {
     return await api<{ user: AuthenticatedMeUser | null }>("/auth/me", {
       method: "GET",
+      cache: "no-store",
     });
   } catch (error: unknown) {
     const errObj =
